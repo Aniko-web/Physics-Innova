@@ -15,16 +15,24 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
+grant all on public.profiles to service_role;
+
+drop policy if exists "Public profiles are readable by everyone" on public.profiles;
 -- Everyone logged in (or anonymous viewer) can read leaderboard rankings
 create policy "Public profiles are readable by everyone"
   on public.profiles for select
   using (true);
 
+drop policy if exists "Users can insert own profile" on public.profiles;
 -- Users can insert their own profile
 create policy "Users can insert own profile"
   on public.profiles for insert
   with check (auth.uid() = id);
 
+drop policy if exists "Users can update own profile" on public.profiles;
 -- Users can update their own profile
 create policy "Users can update own profile"
   on public.profiles for update
@@ -44,7 +52,7 @@ begin
     new.email,
     coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', split_part(new.email, '@', 1), 'O''quvchi'),
     coalesce(new.raw_user_meta_data ->> 'group_name', 'Fizika'),
-    new.raw_user_meta_data ->> 'avatar_url'
+    coalesce(new.raw_user_meta_data ->> 'avatar_url', new.raw_user_meta_data ->> 'picture')
   )
   on conflict (id) do nothing;
   return new;

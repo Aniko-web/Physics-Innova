@@ -80,7 +80,7 @@ export async function fetchOrCreateProfile(authUser, extra = {}) {
     email: authUser.email,
     full_name: extra.full_name || meta.full_name || meta.name || authUser.email?.split('@')[0] || "O'quvchi",
     group_name: extra.group_name || meta.group_name || 'Fizika',
-    avatar_url: meta.avatar_url || null,
+    avatar_url: meta.avatar_url || meta.picture || null,
     total_score: 0,
     solved_count: 0,
     correct_count: 0,
