@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { LogIn, UserPlus, AlertCircle, Chrome } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../services/supabaseClient.js';
 
+const isGoogleAuthEnabled = import.meta.env?.VITE_ENABLE_GOOGLE_AUTH === 'true';
+
 export function AuthDialog({ isOpen, userProfile, onLocalAuth, onClose }) {
   const dialogRef = useRef(null);
   const [authTab, setAuthTab] = useState('login'); // 'login' | 'signup'
@@ -134,71 +136,72 @@ export function AuthDialog({ isOpen, userProfile, onLocalAuth, onClose }) {
     >
       <div className="mb-4">
         <h1 id="auth-dialog-title" className="text-xl font-bold text-crisp">
-          Innova Physics AI Lab — Kirish
+          {isSupabaseConfigured ? 'Innova Physics AI Lab — Kirish' : 'O‘quvchi profili'}
         </h1>
         <p className="text-xs sm:text-sm text-slate-300 mt-1">
-          Natijalaringiz va global reytingingiz saqlanishi uchun tizimga kiring.
+          {isSupabaseConfigured
+            ? 'Natijalaringiz va global reytingingiz saqlanishi uchun tizimga kiring.'
+            : 'Natijalaringiz reyting jadvalida saqlanishi uchun ismingiz va guruhingizni kiriting.'}
         </p>
       </div>
 
-      {!isSupabaseConfigured && (
-        <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200 leading-relaxed">
-          <strong>Eslatma:</strong> Supabase kalitlari hali `.env` ga kiritilmagan. Hozir <strong>Mahalliy rejimda</strong> kirib barcha test va laboratoriyalardan foydalanishingiz mumkin.
-        </div>
+      {isSupabaseConfigured && isGoogleAuthEnabled && (
+        <>
+          {/* Google OAuth Button */}
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            className="interactive-press w-full min-h-[46px] px-4 rounded-xl border border-slate-700 bg-matte hover:border-gold/70 hover:bg-slate-900 text-sm font-semibold text-crisp flex items-center justify-center gap-2.5 mb-4 disabled:opacity-60"
+          >
+            <Chrome className="w-4 h-4 text-gold" aria-hidden="true" />
+            <span>Google orqali kirish</span>
+          </button>
+
+          <div className="relative flex items-center justify-center my-3">
+            <span className="w-full border-t border-slate-800" />
+            <span className="px-3 text-[11px] uppercase tracking-wider text-slate-400 bg-navy shrink-0">
+              yoki Email orqali
+            </span>
+            <span className="w-full border-t border-slate-800" />
+          </div>
+        </>
       )}
 
-      {/* Google OAuth Button */}
-      <button
-        type="button"
-        onClick={handleGoogleLogin}
-        disabled={loading}
-        className="interactive-press w-full min-h-[46px] px-4 rounded-xl border border-slate-700 bg-matte hover:border-gold/70 hover:bg-slate-900 text-sm font-semibold text-crisp flex items-center justify-center gap-2.5 mb-4 disabled:opacity-60"
-      >
-        <Chrome className="w-4 h-4 text-gold" aria-hidden="true" />
-        <span>Google orqali kirish</span>
-      </button>
-
-      <div className="relative flex items-center justify-center my-3">
-        <span className="w-full border-t border-slate-800" />
-        <span className="px-3 text-[11px] uppercase tracking-wider text-slate-400 bg-navy shrink-0">
-          yoki Email orqali
-        </span>
-        <span className="w-full border-t border-slate-800" />
-      </div>
-
-      {/* Auth Mode Toggle */}
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-matte border border-slate-800 mb-4" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={authTab === 'login'}
-          onClick={() => {
-            setAuthTab('login');
-            setErrorMsg('');
-          }}
-          className={`min-h-[38px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-            authTab === 'login' ? 'bg-gold text-matte' : 'text-slate-300 hover:text-crisp'
-          }`}
-        >
-          <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-          Kirish
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={authTab === 'signup'}
-          onClick={() => {
-            setAuthTab('signup');
-            setErrorMsg('');
-          }}
-          className={`min-h-[38px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-            authTab === 'signup' ? 'bg-gold text-matte' : 'text-slate-300 hover:text-crisp'
-          }`}
-        >
-          <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-          Ro‘yxatdan o‘tish
-        </button>
-      </div>
+      {isSupabaseConfigured && (
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-matte border border-slate-800 mb-4" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={authTab === 'login'}
+            onClick={() => {
+              setAuthTab('login');
+              setErrorMsg('');
+            }}
+            className={`min-h-[38px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              authTab === 'login' ? 'bg-gold text-matte' : 'text-slate-300 hover:text-crisp'
+            }`}
+          >
+            <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+            Kirish
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={authTab === 'signup'}
+            onClick={() => {
+              setAuthTab('signup');
+              setErrorMsg('');
+            }}
+            className={`min-h-[38px] rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+              authTab === 'signup' ? 'bg-gold text-matte' : 'text-slate-300 hover:text-crisp'
+            }`}
+          >
+            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            Ro‘yxatdan o‘tish
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleEmailSubmit} className="space-y-3.5">
         {(authTab === 'signup' || !isSupabaseConfigured) && (
@@ -236,21 +239,23 @@ export function AuthDialog({ isOpen, userProfile, onLocalAuth, onClose }) {
           </div>
         )}
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="auth-email" className="text-xs font-medium text-slate-200">
-            Email manzil {isSupabaseConfigured && <span className="text-gold">*</span>}
-          </label>
-          <input
-            id="auth-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required={isSupabaseConfigured}
-            autoComplete="email"
-            placeholder="oquvchi@example.com"
-            className="w-full min-h-[42px] px-3 rounded-xl bg-matte border border-slate-700 text-sm text-crisp placeholder:text-slate-500 focus:border-gold"
-          />
-        </div>
+        {isSupabaseConfigured && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="auth-email" className="text-xs font-medium text-slate-200">
+              Email manzil <span className="text-gold">*</span>
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              placeholder="oquvchi@example.com"
+              className="w-full min-h-[42px] px-3 rounded-xl bg-matte border border-slate-700 text-sm text-crisp placeholder:text-slate-500 focus:border-gold"
+            />
+          </div>
+        )}
 
         {isSupabaseConfigured && (
           <div className="flex flex-col gap-1">
