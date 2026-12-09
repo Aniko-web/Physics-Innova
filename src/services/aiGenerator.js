@@ -47,7 +47,11 @@ export async function generateSession({ topicId, difficulty, mode }) {
         return { ...data, via: 'backend' };
       }
       if (mode === 'quiz_10' && Array.isArray(data?.problems) && data.problems.length === 10) {
-        return { ...data, via: 'backend' };
+        return {
+          ...data,
+          via: 'backend',
+          problems: data.problems.map((p, idx) => ({ ...p, sceneVariant: idx % 7 })),
+        };
       }
     }
   } catch {
@@ -73,7 +77,12 @@ export async function generateSession({ topicId, difficulty, mode }) {
     const p = generateDeterministicProblem(topicId, difficulty);
     if (!seen.has(p.questionHtml) || guard > 24) {
       seen.add(p.questionHtml);
-      problems.push({ ...p, index: problems.length + 1, engineSource: 'math-engine' });
+      problems.push({
+        ...p,
+        index: problems.length + 1,
+        sceneVariant: problems.length % 7,
+        engineSource: 'math-engine',
+      });
     }
   }
 

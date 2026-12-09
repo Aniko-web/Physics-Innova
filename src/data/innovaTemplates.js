@@ -594,7 +594,10 @@ const MODE_FACTORIES = {
     };
   },
 
-  orbital: (topic, difficulty) => pickRandom(TOPIC_26_TEMPLATES).generate(difficulty),
+  orbital: (topic, difficulty) => {
+    const picked = pickRandom(TOPIC_26_TEMPLATES).generate(difficulty);
+    return { ...picked, topicId: topic.id };
+  },
 
   collision: (topic, difficulty) => pickRandom(TOPIC_33_TEMPLATES).generate(difficulty),
 
@@ -962,39 +965,185 @@ const MODE_FACTORIES = {
   },
 };
 
+const SCENE_OVERRIDES = {
+  circular_transmission: (topic, difficulty) => {
+    const r1 = pickRandom([10, 15, 20, 30]); // cm
+    const r2 = pickRandom([5, 10, 15]); // cm
+    const omega1 = pickRandom([4, 6, 8, 12]); // rad/s
+    const omega2 = roundClean((omega1 * r1) / r2, 2);
+    const opt = buildOptions(omega2, 'rad/s', [roundClean((omega1 * r2) / r1, 2), omega1, omega2 * 2, omega2 / 2]);
+    return {
+      topicId: topic.id,
+      problemNumber: randInt(2, 16),
+      difficulty,
+      simType: 'kinematics',
+      questionHtml: `Radiuslari $R_1 = ${r1}\\text{ cm}$ va $R_2 = ${r2}\\text{ cm}$ bo‘lgan ikkita shkiv tasma yordamida ulangan. Birinchi shkiv $\\omega_1 = ${omega1}\\text{ rad/s}$ burchak tezlik bilan aylansa, ikkinchi shkivning burchak tezligini ($\\text{rad/s}$) toping.`,
+      ...opt,
+      solutionSteps: [
+        { title: '1. Tasmali uzatmada chiziqli tezlik tengligi', tex: `v_1 = v_2 \\implies \\omega_1 R_1 = \\omega_2 R_2` },
+        { title: '2. Burchak tezlikni topish', tex: `\\omega_2 = \\frac{\\omega_1 R_1}{R_2} = \\frac{${omega1} \\cdot ${r1}}{${r2}} = ${formatNum(omega2)}\\text{ rad/s}` },
+      ],
+      simParams: { mode: 'kinematics', r1, r2, omega1, omega2, v: roundClean((omega1 * r1) / 100, 2) },
+    };
+  },
+  elevator_weight: (topic, difficulty) => {
+    const m = randInt(40, 80);
+    const a = pickRandom([2, 3, 4, 5]);
+    const g = 10;
+    const isUp = Math.random() > 0.45;
+    const P = m * (isUp ? g + a : g - a);
+    const opt = buildOptions(P, 'N', [m * g, m * (isUp ? g - a : g + a), m * a, P + 100]);
+    return {
+      topicId: topic.id,
+      problemNumber: randInt(3, 18),
+      difficulty,
+      simType: 'dynamics',
+      questionHtml: `Massasi $m = ${m}\\text{ kg}$ bo‘lgan yuk lift ichida $a = ${a}\\text{ m/s}^2$ tezlanish bilan vertikal ${isUp ? 'yuqoriga' : 'pastga'} harakatlanmoqda. Yukning lift poliga ko‘rsatadigan vaznini ($\\text{N}$) toping. ($g = 10\\text{ m/s}^2$)`,
+      ...opt,
+      solutionSteps: [
+        { title: '1. Liftdagi jism vazni formulasi', tex: isUp ? `P = m(g + a)` : `P = m(g - a)` },
+        { title: '2. Yakuniy hisob', tex: `P = ${m} \\cdot (10 ${isUp ? '+' : '-'} ${a}) = ${P}\\text{ N}` },
+      ],
+      simParams: { mode: 'dynamics', m, a, g, isUp, P },
+    };
+  },
+  spring_hooke: (topic, difficulty) => {
+    const k = pickRandom([100, 200, 250, 400]);
+    const xCm = pickRandom([2, 4, 5, 8]);
+    const F = roundClean(k * (xCm / 100), 2);
+    const opt = buildOptions(F, 'N', [F * 2, F / 2, k * xCm, F + 5]);
+    return {
+      topicId: topic.id,
+      problemNumber: randInt(4, 20),
+      difficulty,
+      simType: 'oscillation',
+      questionHtml: `Bikrligi $k = ${k}\\text{ N/m}$ bo‘lgan prujina tashqi kuch ta’sirida $\\Delta x = ${xCm}\\text{ cm}$ ga cho‘zildi. Prujinada hosil bo‘lgan elastiklik kuchini ($\\text{N}$) aniqlang.`,
+      ...opt,
+      solutionSteps: [
+        { title: '1. Guk qonuni', tex: `F = k \\cdot \\Delta x` },
+        { title: '2. Hisoblash', tex: `F = ${k} \\cdot ${xCm / 100} = ${formatNum(F)}\\text{ N}` },
+      ],
+      simParams: { mode: 'oscillation', k, xCm, F, L: 4 },
+    };
+  },
+  lorentz_helix_3d: (topic, difficulty) => {
+    const q = pickRandom([2, 4, 5]); // uC
+    const v = pickRandom([10, 20, 30]); // km/s -> *1e3
+    const B = pickRandom([0.2, 0.4, 0.5]);
+    const F = roundClean(q * 1e-6 * v * 1e3 * B * 1000, 3); // mN
+    const opt = buildOptions(F, 'mN', [F * 2, F / 2, roundClean(F * 1.5, 3), F + 2]);
+    return {
+      topicId: topic.id,
+      problemNumber: randInt(6, 22),
+      difficulty,
+      simType: 'magnetism',
+      questionHtml: `Zaryadi $q = ${q}\\text{ }\\mu\\text{C}$ bo‘lgan zarracha induksiyasi $B = ${B}\\text{ T}$ bo‘lgan magnit maydonga kuch chiziqlariga tik ravishda $v = ${v}\\text{ km/s}$ tezlik bilan uchib kirdi. Zarrachaga ta’sir etuvchi Lorens kuchini ($\\text{mN}$) toping.`,
+      ...opt,
+      solutionSteps: [
+        { title: '1. Lorens kuchi formulasi', tex: `F_L = q v B \\sin 90^\\circ` },
+        { title: '2. Yakuniy hisob', tex: `F_L = ${q}\\cdot 10^{-6} \\cdot ${v * 1000} \\cdot ${B} = ${formatNum(F)}\\text{ mN}` },
+      ],
+      simParams: { mode: 'magnetism', q, v, B, F },
+    };
+  },
+  gravity_well: (topic, difficulty) => {
+    if (topic.id === 19) {
+      const scenarios = [
+        { name: 'Qurilish krani ko‘tarayotgan po‘lat to‘sin', m: pickRandom([120, 250, 400, 600]), g: 10, body: 'Yer' },
+        { name: 'Mars sirtidagi tadqiqot roveri', m: pickRandom([180, 300, 450, 600]), g: 3.7, body: 'Mars' },
+        { name: 'Oy yuzasidagi skafandrli astronavt', m: pickRandom([80, 100, 120, 150]), g: 1.6, body: 'Oy' },
+        { name: 'Yupiter atmosferasidagi zond', m: pickRandom([40, 60, 80, 100]), g: 24.8, body: 'Yupiter' },
+        { name: 'Daraxtdan tushayotgan olma', m: pickRandom([0.2, 0.3, 0.5]), g: 10, body: 'Yer' },
+      ];
+      const sc = pickRandom(scenarios);
+      const F = roundClean(sc.m * sc.g, 2);
+      const opt = buildOptions(F, 'N', [roundClean(F * 2, 2), roundClean(F / 2, 2), roundClean(sc.m * 9.8 + 15, 2), roundClean(F + 25, 2)]);
+      return {
+        topicId: topic.id,
+        problemNumber: randInt(2, 18),
+        difficulty,
+        simType: 'dynamics',
+        questionHtml: `Hayotiy masala (${sc.body}): Massasi $m = ${sc.m}\\text{ kg}$ bo‘lgan **${sc.name.toLowerCase()}** ga ta’sir etuvchi og‘irlik kuchini ($\\text{N}$) hisoblang. ($g = ${sc.g}\\text{ m/s}^2$)`,
+        ...opt,
+        solutionSteps: [
+          { title: '1. Og‘irlik kuchi formulasi', tex: `F_{\\text{og‘ir}} = m \\cdot g` },
+          { title: '2. Hisoblash', tex: `F = ${sc.m} \\cdot ${sc.g} = ${formatNum(F)}\\text{ N}` },
+        ],
+        simParams: { mode: 'dynamics', m: sc.m, F, mu: 0, planetName: sc.body, g0: sc.g },
+      };
+    }
+
+    const rScale = pickRandom([2, 3, 4, 5]);
+    const F0 = pickRandom([180, 360, 500, 720]);
+    const Fnew = roundClean(F0 / (rScale * rScale), 2);
+    const planet = pickRandom(['Mars', 'Oy', 'Yupiter', 'Yer']);
+    const opt = buildOptions(Fnew, 'N', [roundClean(F0 / rScale, 2), roundClean(F0 * rScale, 2), roundClean(Fnew * 2, 2), F0]);
+    return {
+      topicId: topic.id,
+      problemNumber: randInt(5, 24),
+      difficulty,
+      simType: 'orbital',
+      questionHtml: `Butun olam tortishish qonuni (${planet}): Ikki kosmik kema orasidagi masofa $${rScale}$ marta orttirilsa, dastlab $F_0 = ${F0}\\text{ N}$ bo‘lgan gravitatsion tortishish kuchi necha Nyuton bo‘lib qoladi?`,
+      ...opt,
+      solutionSteps: [
+        { title: '1. Butun olam tortishish qonuni', tex: `F = G \\frac{m_1 m_2}{r^2} \\implies F \\propto \\frac{1}{r^2}` },
+        { title: '2. Hisoblash', tex: `F = \\frac{${F0}}{${rScale}^2} = \\frac{${F0}}{${rScale * rScale}} = ${formatNum(Fnew)}\\text{ N}` },
+      ],
+      simParams: { mode: 'orbital', planetName: planet, R_km: 3390, h_km: 1200, g0: 3.71 },
+    };
+  },
+  capacitor_3d: (topic, difficulty) => {
+    const C = pickRandom([4, 6, 8, 10]); // uF
+    const U = pickRandom([10, 20, 30, 50]); // V
+    const W = roundClean(0.5 * C * U * U * 1e-3, 2); // mJ
+    const opt = buildOptions(W, 'mJ', [W * 2, W / 2, C * U, W + 1.5]);
+    return {
+      topicId: topic.id,
+      problemNumber: randInt(4, 18),
+      difficulty,
+      simType: 'electro',
+      questionHtml: `Sig‘imi $C = ${C}\\text{ }\\mu\\text{F}$ bo‘lgan yassi kondensator $U = ${U}\\text{ V}$ kuchlanishgacha zaryadlandi. Kondensator elektr maydoni energiyasini ($\\text{mJ}$) toping.`,
+      ...opt,
+      solutionSteps: [
+        { title: '1. Kondensator energiyasi', tex: `W = \\frac{C U^2}{2}` },
+        { title: '2. Hisoblash', tex: `W = \\frac{${C}\\cdot 10^{-6} \\cdot ${U}^2}{2} = ${formatNum(W)}\\text{ mJ}` },
+      ],
+      simParams: { mode: 'electro', C, U, W, q1: C, q2: U, rCm: 5 },
+    };
+  },
+};
+
 export function generateDeterministicProblem(topicId, difficulty) {
   const topicMeta = findTopicMeta(topicId) || findTopicMeta(26);
+  const attachMeta = (base) => ({
+    ...base,
+    topicId: topicMeta.id,
+    topicTitle: topicMeta.title,
+    chapterTitle: topicMeta.chapterTitle,
+    bookPage: topicMeta.page,
+    sceneKey: topicMeta.sceneKey,
+    sceneGroup: topicMeta.sceneGroup,
+  });
 
   if (topicMeta.id === 26) {
     const matching = TOPIC_26_TEMPLATES.filter((t) => t.difficulties.includes(difficulty));
     const chosen = pickRandom(matching.length ? matching : TOPIC_26_TEMPLATES);
-    return {
-      ...chosen.generate(difficulty),
-      topicTitle: topicMeta.title,
-      chapterTitle: topicMeta.chapterTitle,
-      bookPage: topicMeta.page,
-    };
+    return attachMeta(chosen.generate(difficulty));
   }
 
   if (topicMeta.id === 33) {
     const matching = TOPIC_33_TEMPLATES.filter((t) => t.difficulties.includes(difficulty));
     const chosen = pickRandom(matching.length ? matching : TOPIC_33_TEMPLATES);
-    return {
-      ...chosen.generate(difficulty),
-      topicTitle: topicMeta.title,
-      chapterTitle: topicMeta.chapterTitle,
-      bookPage: topicMeta.page,
-    };
+    return attachMeta(chosen.generate(difficulty));
+  }
+
+  if (SCENE_OVERRIDES[topicMeta.sceneKey] && (topicMeta.sceneKey === 'gravity_well' || Math.random() > 0.2)) {
+    return attachMeta(SCENE_OVERRIDES[topicMeta.sceneKey](topicMeta, difficulty));
   }
 
   const simType = topicMeta.simType || 'dynamics';
   const factory = MODE_FACTORIES[simType] || MODE_FACTORIES.dynamics;
-  return {
-    ...factory(topicMeta, difficulty),
-    topicTitle: topicMeta.title,
-    chapterTitle: topicMeta.chapterTitle,
-    bookPage: topicMeta.page,
-  };
+  return attachMeta(factory(topicMeta, difficulty));
 }
 
 /**
@@ -1019,6 +1168,8 @@ export function generateOpenLabChallenge(topicId, difficulty) {
       topicTitle: topicMeta.title,
       chapterTitle: topicMeta.chapterTitle,
       bookPage: topicMeta.page,
+      sceneKey: topicMeta.sceneKey,
+      sceneGroup: topicMeta.sceneGroup,
       problemNumber: randInt(10, 26),
       difficulty,
       simType: 'orbital',
@@ -1063,6 +1214,8 @@ export function generateOpenLabChallenge(topicId, difficulty) {
       topicTitle: topicMeta.title,
       chapterTitle: topicMeta.chapterTitle,
       bookPage: topicMeta.page,
+      sceneKey: topicMeta.sceneKey,
+      sceneGroup: topicMeta.sceneGroup,
       problemNumber: randInt(4, 20),
       difficulty,
       simType: 'collision',
@@ -1115,6 +1268,8 @@ export function generateOpenLabChallenge(topicId, difficulty) {
       topicTitle: topicMeta.title,
       chapterTitle: topicMeta.chapterTitle,
       bookPage: topicMeta.page,
+      sceneKey: topicMeta.sceneKey,
+      sceneGroup: topicMeta.sceneGroup,
       problemNumber: randInt(10, 34),
       difficulty,
       simType: 'projectile',
@@ -1148,6 +1303,8 @@ export function generateOpenLabChallenge(topicId, difficulty) {
     topicTitle: topicMeta.title,
     chapterTitle: topicMeta.chapterTitle,
     bookPage: topicMeta.page,
+    sceneKey: topicMeta.sceneKey,
+    sceneGroup: topicMeta.sceneGroup,
     problemNumber: base.problemNumber,
     difficulty,
     simType: base.simType,

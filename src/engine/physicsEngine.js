@@ -76,6 +76,8 @@ export function createPhysicsState(problem) {
       x2: 6.5,
       v1,
       v2,
+      v1_init: v1,
+      v2_init: v2,
       collided: false,
       impactFlash: 0,
       P_init,
@@ -89,12 +91,18 @@ export function createPhysicsState(problem) {
 
   if (mode === 'projectile') {
     const v0 = p.v0 || 30;
-    const deg = p.deg || 45;
+    const deg = p.deg ?? 45;
     const rad = (deg * Math.PI) / 180;
     const g = 10;
-    const vx0 = v0 * Math.cos(rad);
-    const vy0 = v0 * Math.sin(rad);
-    const E_init = 0.5 * v0 * v0;
+    const isVertical = deg >= 85;
+    const isHorizontal = deg <= 5;
+    const y0 = isHorizontal ? (p.h || 25) : 0;
+    const vx0 = isVertical ? 0 : v0 * Math.cos(rad);
+    const vy0 = isHorizontal ? 0 : v0 * Math.sin(rad);
+    const maxH = isHorizontal ? y0 : (vy0 * vy0) / (2 * g);
+    const flightTime = isHorizontal ? Math.sqrt((2 * y0) / g) : (2 * vy0) / g;
+    const maxRange = isVertical ? 0 : vx0 * flightTime;
+    const E_init = 0.5 * v0 * v0 + g * y0;
 
     return {
       mode,
@@ -103,20 +111,22 @@ export function createPhysicsState(problem) {
       g,
       v0,
       deg,
+      y0,
       x: 0,
-      y: 0,
+      y: y0,
       vx: vx0,
       vy: vy0,
       vx0,
       vy0,
       landed: false,
-      maxH: (vy0 * vy0) / (2 * g),
-      maxRange: (vx0 * 2 * vy0) / g,
-      E_kin: E_init,
-      E_pot: 0,
+      maxH: Math.max(1, maxH),
+      maxRange: Math.max(1, maxRange),
+      flightTime: Math.max(0.5, flightTime),
+      E_kin: 0.5 * v0 * v0,
+      E_pot: g * y0,
       E_total0: E_init,
       E_total: E_init,
-      trail: [{ x: 0, y: 0 }],
+      trail: [{ x: 0, y: y0 }],
     };
   }
 
@@ -261,25 +271,27 @@ export function stepPhysicsState(state, frameDt, speedMultiplier = 1) {
       state.E_kin = 0.5 * state.m1 * state.v1 * state.v1 + 0.5 * state.m2 * state.v2 * state.v2;
       state.momentumConserved = Math.abs(state.P_curr - state.P_init) < 0.01;
 
-      // Auto-loop smoothly after bodies exit track
+      // Auto-loop smoothly after bodies exit track, restoring initial momentum cleanly
       if (state.x1 < -12 || state.x2 > 12 || state.t > 7.5) {
         state.t = 0;
         state.collided = false;
         state.x1 = -6.5;
         state.x2 = 6.5;
-        // Restore initial velocities from P_init/E_init is handled by reset when needed
+        state.v1 = state.v1_init;
+        state.v2 = state.v2_init;
+        state.P_curr = state.P_init;
       }
     } else if (state.mode === 'projectile') {
       if (state.landed) {
         state.t += FIXED_DT;
-        if (state.t > (state.maxRange / Math.max(1, state.vx0)) + 1.1) {
+        if (state.t > state.flightTime + 0.9) {
           state.t = 0;
           state.x = 0;
-          state.y = 0;
+          state.y = state.y0;
           state.vx = state.vx0;
           state.vy = state.vy0;
           state.landed = false;
-          state.trail = [{ x: 0, y: 0 }];
+          state.trail = [{ x: 0, y: state.y0 }];
         }
         continue;
       }
