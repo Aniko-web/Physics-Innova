@@ -91,9 +91,17 @@ export function TeacherBoardView({
       setParamA(sp.v0 || 30);
       setParamB(sp.deg || 37);
       setParamC(10);
+    } else if (problem?.simType === 'circuit') {
+      setParamA(sp.U || 24);
+      setParamB(sp.R1 || 4);
+      setParamC(sp.R2 || 6);
+    } else if (problem?.simType === 'oscillation') {
+      setParamA(sp.L || 4);
+      setParamB(sp.g || 9.8);
+      setParamC(sp.m || 2);
     } else {
-      setParamA(sp.m || sp.U || 5);
-      setParamB(sp.F || sp.R1 || 25);
+      setParamA(sp.m || 5);
+      setParamB(sp.F || 25);
       setParamC(sp.mu ?? 0.2);
     }
     setPinnedFormula('');
@@ -103,6 +111,7 @@ export function TeacherBoardView({
     if (problem?.simType === 'orbital') return ['R (km)', 'h (km)', 'g₀ (m/s²)'];
     if (problem?.simType === 'projectile') return ['v₀ (m/s)', 'α (°)', 'g (m/s²)'];
     if (problem?.simType === 'circuit') return ['U (V)', 'R₁ (Ω)', 'R₂ (Ω)'];
+    if (problem?.simType === 'oscillation') return ['L (m)', 'g (m/s²)', 'm (kg)'];
     return ['m (kg)', 'F (N)', 'μ (ishq.)'];
   }, [problem?.simType]);
 
@@ -113,6 +122,12 @@ export function TeacherBoardView({
     }
     if (problem?.simType === 'projectile') {
       return { ...sp, v0: Number(paramA) || 30, deg: Number(paramB) || 37 };
+    }
+    if (problem?.simType === 'circuit') {
+      return { ...sp, U: Number(paramA) || 24, R1: Number(paramB) || 4, R2: Number(paramC) || 6 };
+    }
+    if (problem?.simType === 'oscillation') {
+      return { ...sp, L: Number(paramA) || 4, g: Number(paramB) || 9.8, m: Number(paramC) || 2 };
     }
     return { ...sp, m: Number(paramA) || 5, F: Number(paramB) || 25, mu: Number(paramC) || 0.2 };
   }, [problem, paramA, paramB, paramC]);
@@ -135,7 +150,7 @@ export function TeacherBoardView({
       for (const entry of entries) {
         const w = Math.max(120, Math.round(entry.contentRect.width));
         const h = Math.max(120, Math.round(entry.contentRect.height));
-        setBoardSize({ w, h });
+        setBoardSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
       }
     });
     ro.observe(wrapper);
@@ -278,7 +293,7 @@ export function TeacherBoardView({
   };
 
   return (
-    <div className="min-h-[calc(100vh-3.75rem)] bg-[#05070B] p-4 sm:p-6 flex flex-col gap-4 max-w-[1680px] mx-auto">
+    <div className="min-h-[calc(100vh-3.75rem)] lg:h-[calc(100vh-3.75rem)] lg:overflow-hidden bg-[#05070B] p-4 sm:p-6 flex flex-col gap-4 max-w-[1680px] mx-auto">
       {/* Top Subbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-400">
@@ -348,12 +363,12 @@ export function TeacherBoardView({
       </div>
 
       {/* 3-Column Teacher Workbench */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left: Interactive High-DPI Doska */}
         <section
           className={`${
             expandedBoard ? 'lg:col-span-7' : 'lg:col-span-4'
-          } glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all`}
+          } min-h-0 glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -399,9 +414,9 @@ export function TeacherBoardView({
 
           <div
             ref={wrapperRef}
-            className="relative flex-1 min-h-[300px] rounded-xl border border-white/10 bg-[#0C0F16] overflow-hidden"
+            className="relative flex-1 min-h-[320px] rounded-xl border border-white/10 bg-[#0C0F16] overflow-hidden"
           >
-            <div className="pointer-events-none absolute top-3 left-3 right-3 opacity-65 space-y-1">
+            <div className="pointer-events-none absolute top-3 left-3 right-3 z-10 opacity-65 space-y-1">
               <PureTex
                 tex={pinnedFormula || cards[0]?.tex || 'v = \\sqrt{GM/r}'}
                 displayMode={false}
@@ -414,7 +429,7 @@ export function TeacherBoardView({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerLeave={onPointerUp}
-              className="block w-full h-full touch-none cursor-crosshair"
+              className="absolute inset-0 block w-full h-full touch-none cursor-crosshair"
             />
           </div>
 
@@ -512,7 +527,7 @@ export function TeacherBoardView({
         </section>
 
         {/* Center: Editable Parameter Pills + 3D Viewport */}
-        <section className={`${expandedBoard ? 'lg:col-span-5' : 'lg:col-span-5'} flex flex-col gap-3`}>
+        <section className="lg:col-span-5 min-h-0 flex flex-col gap-3">
           <div className="grid grid-cols-3 gap-2.5">
             {[
               { label: paramLabels[0], val: paramA, set: setParamA },
@@ -539,7 +554,7 @@ export function TeacherBoardView({
               liveSimParams={liveSimParams}
               answerState="idle"
               ecoMode={ecoMode}
-              className="w-full h-full min-h-[360px]"
+              className="absolute inset-0 w-full h-full"
             />
 
             <div className="absolute bottom-3 right-3 z-20 glass-panel rounded-xl px-2.5 py-1.5 border border-white/10 flex items-center gap-2">
@@ -571,7 +586,7 @@ export function TeacherBoardView({
 
         {/* Right: Formula & Concept Breakdown Cards (click to pin onto Doska) */}
         {!expandedBoard && (
-          <aside className="lg:col-span-3 glass-panel rounded-2xl p-4 space-y-3">
+          <aside className="lg:col-span-3 min-h-0 lg:overflow-y-auto glass-panel rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-crisp truncate">{topicMeta?.title || "Sun'iy yo'ldosh"}</h2>
               <Users className="w-4 h-4 text-slate-400 shrink-0" />
