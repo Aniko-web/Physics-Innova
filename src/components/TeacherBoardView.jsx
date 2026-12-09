@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDownRight,
   ArrowLeft,
   ArrowUpRight,
   Axis3d,
@@ -7,10 +8,13 @@ import {
   Download,
   Eraser,
   Grid3x3,
+  GripHorizontal,
   Maximize2,
   Minimize2,
   Minus,
   MoreHorizontal,
+  Move,
+  PanelLeft,
   Pause,
   Pencil,
   Play,
@@ -21,6 +25,7 @@ import {
   Trash2,
   Undo2,
   Users,
+  X,
 } from 'lucide-react';
 import { INNOVA_TOC } from '../data/innovaCatalog.js';
 import { ThreeStage } from './three/ThreeStage.jsx';
@@ -60,6 +65,7 @@ export function TeacherBoardView({
 }) {
   const boardRef = useRef(null);
   const wrapperRef = useRef(null);
+  const boardPanelRef = useRef(null);
   const stageRef = useRef(null);
 
   const [tool, setTool] = useState('pen'); // 'pen' | 'line' | 'dashed' | 'arrow' | 'rect' | 'circle' | 'axes' | 'eraser'
@@ -67,6 +73,9 @@ export function TeacherBoardView({
   const [lineWidth, setLineWidth] = useState(2.5);
   const [showGrid, setShowGrid] = useState(true);
   const [expandedBoard, setExpandedBoard] = useState(false);
+  const [boardOpen, setBoardOpen] = useState(true);
+  const [isFloating, setIsFloating] = useState(false);
+  const [floatBox, setFloatBox] = useState({ x: 24, y: 120, w: 460, h: 480 });
   const [isPlaying, setIsPlaying] = useState(true);
 
   const [strokes, setStrokes] = useState([]);
@@ -153,9 +162,68 @@ export function TeacherBoardView({
         setBoardSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
       }
     });
+    // Ensure float resize/toggle re-observes whenever boardPanel mounts or shifts mode
     ro.observe(wrapper);
     return () => ro.disconnect();
-  }, []);
+  }, [boardOpen, isFloating]);
+
+  const startBoxDrag = (e, mode) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const panelRect = boardPanelRef.current?.getBoundingClientRect();
+    const startBox = isFloating
+      ? floatBox
+      : panelRect
+        ? {
+            x: Math.max(12, Math.round(panelRect.left)),
+            y: Math.max(68, Math.round(panelRect.top)),
+            w: Math.max(320, Math.round(panelRect.width)),
+            h: Math.max(340, Math.round(panelRect.height)),
+          }
+        : floatBox;
+
+    if (!isFloating) {
+      setFloatBox(startBox);
+      setIsFloating(true);
+    }
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const prevSelect = document.body.style.userSelect;
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      if (mode === 'move') {
+        const nextX = Math.max(8, Math.min(vw - Math.min(startBox.w, vw - 16) - 8, startBox.x + dx));
+        const nextY = Math.max(64, Math.min(vh - 96, startBox.y + dy));
+        setFloatBox((prev) => ({ ...prev, x: Math.round(nextX), y: Math.round(nextY) }));
+      } else {
+        const maxW = Math.max(320, vw - startBox.x - 12);
+        const maxH = Math.max(320, vh - startBox.y - 12);
+        const nextW = Math.max(300, Math.min(maxW, startBox.w + dx));
+        const nextH = Math.max(320, Math.min(maxH, startBox.h + dy));
+        setFloatBox((prev) => ({ ...prev, w: Math.round(nextW), h: Math.round(nextH) }));
+      }
+    };
+
+    const onUp = () => {
+      document.body.style.userSelect = prevSelect;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   // Render crisp high-DPI whiteboard strokes & grid
   useEffect(() => {
@@ -332,6 +400,30 @@ export function TeacherBoardView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setBoardOpen((o) => !o)}
+            className={`interactive-press px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 ${
+              boardOpen
+                ? 'glass-pill text-slate-200 hover:border-white/30'
+                : 'copper-cta font-bold'
+            }`}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>{boardOpen ? 'Doskani yopish' : 'Doskani ochish'}</span>
+          </button>
+
+          {boardOpen && isFloating && (
+            <button
+              type="button"
+              onClick={() => setIsFloating(false)}
+              className="interactive-press glass-pill px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-200 hover:border-amber-400/50 inline-flex items-center gap-1.5"
+            >
+              <PanelLeft className="w-3.5 h-3.5" />
+              <span>Joyiga qaytarish</span>
+            </button>
+          )}
+
+          <button
+            type="button"
             onClick={onSwitchToStudent}
             className="interactive-press copper-cta px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5"
           >
@@ -364,53 +456,111 @@ export function TeacherBoardView({
 
       {/* 3-Column Teacher Workbench */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Left: Interactive High-DPI Doska */}
-        <section
-          className={`${
-            expandedBoard ? 'lg:col-span-7' : 'lg:col-span-4'
-          } min-h-0 glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3 transition-all`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-crisp">Doska</h2>
-              <button
-                type="button"
-                onClick={() => setShowGrid((g) => !g)}
-                title="Katak setkani yoqish/o'chirish"
-                className={`px-2 py-1 rounded-lg text-[11px] font-medium border flex items-center gap-1 ${
-                  showGrid ? 'border-amber-400/40 bg-amber-500/15 text-amber-200' : 'border-white/10 text-slate-400'
-                }`}
-              >
-                <Grid3x3 className="w-3 h-3" />
-                <span>Katak</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {/* Chalk color swatches */}
-              {CHALK_COLORS.map((c) => (
+        {/* Left or Floating: Interactive High-DPI Doska (draggable, resizable, closable) */}
+        {boardOpen && (
+          <section
+            ref={boardPanelRef}
+            style={
+              isFloating
+                ? {
+                    position: 'fixed',
+                    left: `${floatBox.x}px`,
+                    top: `${floatBox.y}px`,
+                    width: `${floatBox.w}px`,
+                    height: `${floatBox.h}px`,
+                    zIndex: 40,
+                  }
+                : undefined
+            }
+            className={`${
+              isFloating
+                ? 'shadow-[0_24px_70px_rgba(0,0,0,0.85)] border-amber-400/35'
+                : expandedBoard
+                  ? 'lg:col-span-7'
+                  : 'lg:col-span-4'
+            } min-h-0 glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3 relative`}
+          >
+            <div
+              onPointerDown={(e) => startBoxDrag(e, 'move')}
+              title="Sudrab yurgizish (Suzuvchi doska)"
+              className="flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing select-none"
+            >
+              <div className="flex items-center gap-2">
+                <GripHorizontal className="w-4 h-4 text-slate-400 shrink-0" />
+                <h2 className="text-base font-bold text-crisp">Doska</h2>
                 <button
-                  key={c.id}
                   type="button"
-                  title={c.label}
-                  onClick={() => setColor(c.hex)}
-                  style={{ backgroundColor: c.hex }}
-                  className={`w-4 h-4 rounded-full border transition-transform ${
-                    color === c.hex ? 'border-white scale-125 ring-2 ring-amber-400/50' : 'border-white/25 opacity-75'
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setShowGrid((g) => !g)}
+                  title="Katak setkani yoqish/o'chirish"
+                  className={`px-2 py-1 rounded-lg text-[11px] font-medium border flex items-center gap-1 ${
+                    showGrid ? 'border-amber-400/40 bg-amber-500/15 text-amber-200' : 'border-white/10 text-slate-400'
                   }`}
-                />
-              ))}
+                >
+                  <Grid3x3 className="w-3 h-3" />
+                  <span>Katak</span>
+                </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setExpandedBoard((e) => !e)}
-                title={expandedBoard ? 'Kichiklashtirish' : 'Doskani kengaytirish'}
-                className="ml-1 p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
-              >
-                {expandedBoard ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              </button>
+              <div className="flex items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
+                {/* Chalk color swatches */}
+                {CHALK_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    title={c.label}
+                    onClick={() => setColor(c.hex)}
+                    style={{ backgroundColor: c.hex }}
+                    className={`w-4 h-4 rounded-full border transition-transform ${
+                      color === c.hex ? 'border-white scale-125 ring-2 ring-amber-400/50' : 'border-white/25 opacity-75'
+                    }`}
+                  />
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isFloating && boardPanelRef.current) {
+                      const r = boardPanelRef.current.getBoundingClientRect();
+                      setFloatBox({
+                        x: Math.max(12, Math.round(r.left)),
+                        y: Math.max(68, Math.round(r.top)),
+                        w: Math.max(340, Math.round(r.width)),
+                        h: Math.max(360, Math.round(r.height)),
+                      });
+                    }
+                    setIsFloating((f) => !f);
+                  }}
+                  title={isFloating ? 'Joyiga mahkamlash' : 'Suzuvchi rejimga o‘tkazish'}
+                  className={`ml-1 p-1.5 rounded-lg transition-colors ${
+                    isFloating ? 'bg-amber-500/20 text-amber-300' : 'text-slate-300 hover:bg-white/10'
+                  }`}
+                >
+                  {isFloating ? <PanelLeft className="w-4 h-4" /> : <Move className="w-4 h-4" />}
+                </button>
+
+                {!isFloating && (
+                  <button
+                    type="button"
+                    onClick={() => setExpandedBoard((e) => !e)}
+                    title={expandedBoard ? 'Kichiklashtirish' : 'Doskani kengaytirish'}
+                    className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
+                  >
+                    {expandedBoard ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setBoardOpen(false)}
+                  title="Doskani o‘chirib qo‘yish"
+                  aria-label="Doskani o‘chirib qo‘yish"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-          </div>
 
           <div
             ref={wrapperRef}
@@ -524,10 +674,30 @@ export function TeacherBoardView({
               </button>
             </div>
           </div>
+
+          {/* Corner Resize Handle (drag to resize cleanly; auto-switches to floating if docked) */}
+          <button
+            type="button"
+            aria-label="Doska hajmini o‘zgartirish"
+            title="Hajmini o‘zgartirish uchun torting"
+            onPointerDown={(e) => startBoxDrag(e, 'resize')}
+            className="hidden sm:flex absolute right-1.5 bottom-1.5 w-6 h-6 items-center justify-center rounded-md text-slate-400 hover:text-amber-300 hover:bg-white/10 cursor-nwse-resize z-20"
+          >
+            <ArrowDownRight className="w-3.5 h-3.5" />
+          </button>
         </section>
+        )}
 
         {/* Center: Editable Parameter Pills + 3D Viewport */}
-        <section className="lg:col-span-5 min-h-0 flex flex-col gap-3">
+        <section
+          className={`${
+            !boardOpen || isFloating
+              ? expandedBoard
+                ? 'lg:col-span-12'
+                : 'lg:col-span-9'
+              : 'lg:col-span-5'
+          } min-h-0 flex flex-col gap-3`}
+        >
           <div className="grid grid-cols-3 gap-2.5">
             {[
               { label: paramLabels[0], val: paramA, set: setParamA },
